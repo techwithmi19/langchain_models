@@ -1,0 +1,9 @@
+export const CONDITION_SCOPE = Object.freeze({
+	TOP: 'TOP',
+	LOCATION: 'LOCATION',
+	SELF: 'SELF',
+	CUSTOMER: 'CUSTOMER',
+	PARENT: 'PARENT',
+	QUOTE: 'QUOTE',
+	GROUP: 'GROUP',
+});

@@ -1,0 +1,28 @@
+@import './colors.scss';
+@import './typography.scss';
+
+.tmo-hyperlink {
+  text-decoration: none;
+  cursor: pointer;
+  color: $sonic;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &-disabled {
+    cursor: auto;
+    color: $pigeon;
+    opacity: 0.5;
+
+    &:hover {
+      text-decoration: none;
+    }
+  }
+}
+
+.hyperlink-btn {
+  color: #0068ff !important;
+  background: white !important;
+  box-shadow: none !important;
+}

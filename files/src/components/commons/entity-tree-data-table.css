@@ -1,0 +1,40 @@
+.animated-progress-bar > .p-treetable-loading {
+    height: 4px;
+    background-color: rgba(0, 104, 255, 0.4);
+    position: relative;
+    top: 45px;
+    left: 0px;
+}
+
+.animated-progress-bar > .p-treetable-loading > .p-treetable-loading-overlay {
+    background-color: #0068FF!important;
+    animation: loadingBar 4s linear infinite !important;
+    height: 4px!important;
+}
+
+.animated-progress-bar > .p-treetable-loading > .p-treetable-loading-overlay > i {
+    display: none!important;
+}
+
+@keyframes loadingBar {
+    0% {
+        /*left: 0%;*/
+        /*right: 100%;*/
+        width: 0%;
+    }
+    /*10% {*/
+    /*    left: 0%;*/
+    /*    right: 75%;*/
+    /*    width: 25%;*/
+    /*}*/
+    /*90% {*/
+    /*    right: 0%;*/
+    /*    left: 75%;*/
+    /*    width: 25%;*/
+    /*}*/
+    100% {
+        /*left: 100%;*/
+        /*right: 0%;*/
+        width: 100%;
+    }
+}

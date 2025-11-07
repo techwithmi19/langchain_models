@@ -1,0 +1,31 @@
+export const NBIOT_REPORTS = Object.freeze({
+	ALL: ['22', '23', '24', '25'],
+});
+
+export const NBIOT_TLO = Object.freeze({
+	NB_ANNUAL_TEMPLATE: '9163322270665832117',
+	NB_MONTHLY_TEMPLATE: '9163322270665832222',
+	NB_ANNUAL_SLO: '9164236185065327752',
+	NB_MONTHLY_SLO: '9164236185065327751',
+});
+
+export const NBIOT_SlO = Object.freeze({
+	NC_NBIOT_AR_Template: '9150743288765216290',
+	NC_NBIOT_B_Template: '9150743288765216181',
+	NC_NBIOTR_AR_Template: '9151655335265839127',
+	NC_NBIOTR_B_Template: '9151655335265839171',
+	NC_NBIOT_DO_Template: '9154405290265999547',
+	NC_NBIOT_CO_Template: '9154405290265999548',
+});
+
+export const NBIOT_SlO_MONTHLY = Object.freeze([
+	NBIOT_SlO.NC_NBIOT_CO_Template,
+	NBIOT_SlO.NC_NBIOT_DO_Template,
+]);
+
+export const NBIOT_SlO_ANNUAL = Object.freeze([
+	NBIOT_SlO.NC_NBIOTR_B_Template,
+	NBIOT_SlO.NC_NBIOT_AR_Template,
+	NBIOT_SlO.NC_NBIOTR_AR_Template,
+	NBIOT_SlO.NC_NBIOT_B_Template,
+]);

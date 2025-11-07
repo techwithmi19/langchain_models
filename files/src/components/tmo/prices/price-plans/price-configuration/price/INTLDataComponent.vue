@@ -1,0 +1,315 @@
+<template>
+	<v-card class="px-5 py-5">
+		<tmo-price-type-wrapper
+			:heading="$t('app.pricing.tmo.INTL_DATA')"
+			:items="chipsItems"
+			:loading="chipsLoading"
+			:selected-item-id="selectedId"
+			:disable-add-button="true"
+			@chipGroupChange="onChipGroupChange"
+		>
+			<template v-if="!dataLoading">
+				<template v-if="selectedEntity">
+					<entity-data-table
+						entity-headers-name="headersIntl"
+						:entities="intlList"
+						:auto-inject-actions="false"
+						:search="search"
+						@searchInput="search = $event"
+					/>
+				</template>
+				<div v-else class="pa-3 text-center blue-grey--text text--darken-1">
+					{{ $t('app.label.NO_DATA') }}
+				</div>
+			</template>
+			<template v-else>
+				<tmo-loader :loading="dataLoading" />
+			</template>
+		</tmo-price-type-wrapper>
+	</v-card>
+</template>
+
+<script lang="ts">
+import { Component, Vue, Watch } from 'vue-property-decorator';
+import { RepositoryFactory } from '@/utils/repository/RepositoryFactory';
+import { EventBus } from '@/plugins/event-bus';
+import { namespace } from 'vuex-class';
+import TmoPriceTypeWrapper from '@/components/tmo/change-requests/wizard/price-plan/price-plan-wizard-steps/components/PriceTypeWrapper.vue';
+import moment from 'moment';
+import { compareStrings, isSameMomentDay } from '@/utils/helpers/compare.helper';
+import {
+	PRICE_PLAN_STATUSES,
+	PRICE_PLAN_TYPE,
+	PRICE_PLAN_TYPE_MAPPING_TO_API,
+} from '@/utils/mixins/enums/price/pricePlansEnum';
+import { convertTypeToPricingType } from '@/utils/helpers/pricing.helper';
+import { v4 as uuidv4 } from 'uuid';
+import { transformToNormalizedRecord } from '@/utils/helpers/transform.helper';
+import store from '@/store/store';
+import Formatters from '@/utils/Formatters';
+import EntityDataTable from '@/components/commons/EntityDataTable.vue';
+import TmoLoader from '@/components/commons/tmo/TmoLoader.vue';
+import { IntlModel } from '@/components/tmo/prices/price-plans/price-configuration/models/intlModel';
+import { IntlListModel } from '@/components/tmo/prices/price-plans/price-configuration/models/intlListModel';
+import { TimelineModel } from '@/components/tmo/prices/price-plans/price-configuration/models/timelineModel';
+import { ChipModel } from '@/components/tmo/prices/price-plans/price-configuration/models/chipModel';
+import { RatingAccountModel } from '@/components/tmo/prices/price-plans/price-configuration/models/ratingAccountModel';
+import { TimelineListModel } from '../models/timelineListModel';
+
+const pricePlans = namespace('pricePlans');
+const config = namespace('config');
+
+@Component({
+	components: {
+		EntityDataTable,
+		TmoPriceTypeWrapper,
+		TmoLoader,
+	},
+})
+export default class INTLDataComponent extends Vue {
+	public chipsItems: Array<ChipModel> = [];
+	public defaultCountries: Array<any> = [];
+	public customDefaultCountries: Array<any> = [];
+	public chipsLoading = false;
+	public dataLoading = false;
+	public search = '';
+	public initPricePlanId: string | null = null;
+
+	@pricePlans.Getter
+	public getTransactionId!: string;
+
+	@pricePlans.Getter
+	public getRatingAccount!: RatingAccountModel;
+
+	@pricePlans.Getter
+	public getPricePlanSelectedItem: any;
+
+	@pricePlans.Getter
+	public getPenaltyFee!: string;
+
+	@pricePlans.Getter
+	public getSelectedItemId!: any;
+
+	@pricePlans.Getter
+	public getPricePlanId!: string;
+
+	@config.Getter
+	public getSystemInfo!: any;
+
+	get selectedEntity() {
+		return this.getPricePlanSelectedItem(PRICE_PLAN_TYPE.INTL_DATA);
+	}
+
+	get selectedId() {
+		return this.initPricePlanId === this.getPricePlanId
+			? this.getSelectedItemId(PRICE_PLAN_TYPE.INTL_DATA)
+			: null;
+	}
+
+	get intlList() {
+		return this.selectedEntity?.intlList ?? [];
+	}
+
+	@Watch('selectedEntity')
+	onPropertyChanged(selectedEntity: IntlListModel) {
+		this.chipsItems = this.chipsItems.map((chip) => {
+			if (chip.id === selectedEntity.fakeId) {
+				return {
+					...chip,
+					heading: selectedEntity.validFrom,
+					statuses: [
+						{ value: selectedEntity.pricingType, text: selectedEntity.pricingType },
+						{ value: selectedEntity.status, text: selectedEntity.status },
+					],
+				};
+			}
+
+			return { ...chip };
+		});
+
+		this.updateIntlData(selectedEntity);
+	}
+
+	created() {
+		this.initIntlPlanConfiguration();
+	}
+
+	async initIntlPlanConfiguration(): Promise<void> {
+		try {
+			this.initPricePlanId = this.getPricePlanId;
+			const timelineRates: TimelineListModel = await this.fetchTimeline();
+			this.setConfiguration(timelineRates.timelineList);
+		} catch (error) {
+			EventBus.$emit('global-error', error);
+		}
+	}
+
+	async updateIntlData(entity: IntlListModel): Promise<void> {
+		const data: [IntlModel] = await this.fetchIntlData(entity.validFrom);
+		// if data already has been fetched => return
+		if (entity.isDataFetched) {
+			return;
+		}
+		const updatedEntity = { ...entity, isDataFetched: true };
+		updatedEntity.intlList = data;
+		this.dispatchUpdateItemData({
+			...updatedEntity,
+			fakeId: updatedEntity.fakeId,
+			validFrom: entity.validFrom,
+		});
+	}
+
+	async fetchIntlData(validFrom: string): Promise<[IntlModel]> {
+		try {
+			this.dataLoading = true;
+			const { data: dataList } = await RepositoryFactory.get(
+				'repoPricePlanList'
+			).getInternationalPricePlanRates(
+				this.getRatingAccount.num,
+				this.getRatingAccount.tariffId,
+				PRICE_PLAN_TYPE_MAPPING_TO_API.INTERNATIONAL_ROAMING_DATA,
+				validFrom
+			);
+			dataList.sort((a, b) => {
+				if (a.countryName < b.countryName) return -1;
+				if (a.countryName > b.countryName) return 1;
+				return 0;
+			});
+			this.customDefaultCountries = dataList.filter((country) => {
+				return country['countryName'] === 'Canada' || country['countryName'] === 'Mexico';
+			});
+			this.defaultCountries = dataList.filter((country) => {
+				return country['countryName'] !== 'Canada' && country['countryName'] !== 'Mexico';
+			});
+			const data: any = this.customDefaultCountries.concat(this.defaultCountries);
+			return data;
+		} catch (error) {
+			EventBus.$emit('global-error', error);
+			throw error;
+		} finally {
+			this.dataLoading = false;
+		}
+	}
+
+	async fetchTimeline(): Promise<TimelineListModel> {
+		try {
+			this.chipsLoading = true;
+			const { data }: { data: TimelineListModel } = await RepositoryFactory.get(
+				'repoPricePlanList'
+			).getPricePlanTimeline(
+				this.getTransactionId,
+				this.getRatingAccount.num,
+				this.getRatingAccount.tariffId,
+				PRICE_PLAN_TYPE_MAPPING_TO_API.INTERNATIONAL_ROAMING_DATA,
+				false,
+				this.getPenaltyFee
+			);
+			return data;
+		} catch (error) {
+			EventBus.$emit('global-error', error);
+			throw error;
+		} finally {
+			this.chipsLoading = false;
+		}
+	}
+
+	onChipGroupChange(selectedId: string): void {
+		this.dispatchAddSelectedItemId(selectedId);
+	}
+
+	getPreparedTimeline(timeline: [TimelineModel]) {
+		moment?.tz?.setDefault(this.getSystemInfo?.timeZone);
+		// Need to add statuses, fakeId and convert type -> pricingType
+		const sortedRates = timeline.sort((a, b) =>
+			compareStrings(
+				moment(a.validFrom).format(Formatters.DATE_FORMAT),
+				moment(b.validFrom).format(Formatters.DATE_FORMAT)
+			)
+		);
+
+		const today = moment().format(Formatters.DATE_FORMAT);
+		let isActive = false;
+
+		return sortedRates.map((rate, index, rates) => {
+			const currentValidFromMomentDate = moment(rate.validFrom).format(Formatters.DATE_FORMAT);
+			const nextValidFromMomentDate =
+				rates[index + 1] && moment(rates[index + 1].validFrom).format(Formatters.DATE_FORMAT);
+
+			const isSameDay = isSameMomentDay(today, currentValidFromMomentDate);
+
+			const currentIsBefore = moment(currentValidFromMomentDate).isSameOrBefore(today);
+			const nextIsBefore =
+				nextValidFromMomentDate && moment(nextValidFromMomentDate).isSameOrBefore(today);
+
+			let status;
+
+			if (currentIsBefore && nextIsBefore) {
+				status = PRICE_PLAN_STATUSES.EXPIRED;
+			} else if (!isActive && (currentIsBefore || isSameDay)) {
+				status = PRICE_PLAN_STATUSES.ACTIVE;
+				isActive = true;
+			} else {
+				status = PRICE_PLAN_STATUSES.FUTURE;
+			}
+
+			return {
+				...rate,
+				status,
+				fakeId: uuidv4(),
+				pricingType: convertTypeToPricingType(rate.type),
+				isDataFetched: false,
+			};
+		});
+	}
+
+	setConfiguration(partnerRates: [TimelineModel]): void {
+		const preparedTimeline = partnerRates ? this.getPreparedTimeline(partnerRates) : [];
+
+		const activeRateId: string =
+			preparedTimeline.filter((rate) => rate.status === PRICE_PLAN_STATUSES.ACTIVE)[0]?.fakeId ??
+			preparedTimeline[0]?.fakeId;
+
+		this.dispatchUpdateItemsData(transformToNormalizedRecord(preparedTimeline, 'fakeId'));
+		this.dispatchAddSelectedItemId(activeRateId);
+
+		const chips: Array<ChipModel> = preparedTimeline.map((rate) => {
+			return {
+				id: rate.fakeId,
+				heading: rate.validFrom,
+				statuses: [
+					{ value: rate.pricingType, text: rate.pricingType },
+					{ value: rate.status, text: rate.status },
+				],
+			};
+		});
+		this.setChipsItems(chips);
+	}
+
+	setChipsItems(newItems: Array<ChipModel>): void {
+		this.chipsItems = [...this.chipsItems, ...newItems];
+	}
+
+	dispatchUpdateItemData(item: IntlListModel): void {
+		store.dispatch('pricePlans/updatePricePlanItemData', {
+			type: PRICE_PLAN_TYPE.INTL_DATA,
+			payload: item,
+		});
+	}
+
+	dispatchAddSelectedItemId(id: string): void {
+		store.dispatch('pricePlans/addPricePlanSelectedItemId', {
+			type: PRICE_PLAN_TYPE.INTL_DATA,
+			id,
+		});
+	}
+
+	dispatchUpdateItemsData(items: any): void {
+		store.dispatch('pricePlans/updatePricePlanItemsData', {
+			type: PRICE_PLAN_TYPE.INTL_DATA,
+			payload: items,
+		});
+	}
+}
+</script>
+
+<style scoped></style>

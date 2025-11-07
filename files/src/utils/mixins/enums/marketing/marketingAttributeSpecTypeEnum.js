@@ -1,0 +1,7 @@
+export const MARKETING_ATTRIBUTE_SPEC_TYPE_ENUM = Object.freeze({
+	LIST: 'LIST',
+	IMAGE: 'IMAGE',
+	TEXT: 'TEXT',
+	TEXT_AREA: 'TEXT_AREA',
+	URL: 'URL',
+});

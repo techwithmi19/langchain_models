@@ -1,0 +1,3 @@
+export const BILLING_SPECIFICATION_PRODUCT_TYPE = Object.freeze({
+	SUBSCRIPTION: 'SUBSCRIPTION',
+});
